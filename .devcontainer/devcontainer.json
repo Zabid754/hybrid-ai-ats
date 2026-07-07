@@ -1,0 +1,9 @@
+{
+  "name": "Hybrid-AI-ATS-Env",
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:1": {}
+  },
+  "postCreateCommand": "docker-compose up -d",
+  "forwardPorts": [8000, 5432, 6379]
+}
