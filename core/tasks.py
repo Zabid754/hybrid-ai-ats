@@ -7,7 +7,7 @@ from .evaluator import client
 # Load the vector brain (Local processing)
 model = SentenceTransformer('all-MiniLM-L6-v2')
 
-@shared_task
+@shared_task(rate_limit='5/m')
 def process_resume_task(resume_id):
     from .models import Resume
     
