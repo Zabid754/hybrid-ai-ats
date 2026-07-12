@@ -45,4 +45,9 @@ export const searchCandidates = (jobDescription, limit) => {
   });
 };
 
+export const getFileUrl = (relativeUrl) => {
+  const baseUrl = getBaseURL();
+  return `${baseUrl}${relativeUrl}`;
+};
+
 export default API;

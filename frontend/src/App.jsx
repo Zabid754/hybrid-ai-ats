@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Search, CheckCircle, Loader2, FileText, BrainCircuit, Users, Clock } from 'lucide-react';
-import { uploadResume, checkStatus, searchCandidates } from './api';
+import { 
+  Upload, Search, CheckCircle, Loader2, 
+  FileText, BrainCircuit, Users, ExternalLink, AlertCircle 
+} from 'lucide-react';
+// Make sure to import getFileUrl from your api.js
+import { uploadResume, checkStatus, searchCandidates, getFileUrl } from './api';
 
 function App() {
-  // --- STATES ---
+  // --- STATE MANAGEMENT ---
   const [jobDescription, setJobDescription] = useState('');
-  const [limit, setLimit] = useState(3); // Default to 3
+  const [limit, setLimit] = useState(3); 
   const [results, setResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [uploads, setUploads] = useState([]); // Tracks { fileName, taskId, status }
@@ -16,22 +20,22 @@ function App() {
     for (const file of files) {
       try {
         const res = await uploadResume(file);
-        // Add to the sidebar queue immediately
+        // Add to the sidebar queue
         setUploads(prev => [...prev, { 
           fileName: file.name, 
           taskId: res.data.task_id, 
           status: 'PENDING' 
         }]);
       } catch (err) {
-        console.error("Upload failed for:", file.name, err);
+        console.error("Upload failed for:", file.name);
       }
     }
   };
 
-  // --- 2. REDIS POLLING (METHOD 2) ---
+  // --- 2. REDIS STATUS POLLING (METHOD 2) ---
   useEffect(() => {
     const interval = setInterval(async () => {
-      // Only poll for tasks that aren't finished yet
+      // Find tasks that are still in progress
       const activeTasks = uploads.filter(u => u.status === 'PENDING' || u.status === 'STARTED');
       if (activeTasks.length === 0) return;
 
@@ -45,68 +49,79 @@ function App() {
         }
       }));
       setUploads(updatedUploads);
-    }, 3000); // Check every 3 seconds
+    }, 3000);
 
     return () => clearInterval(interval);
   }, [uploads]);
 
-  // --- 3. AI SEARCH HANDLER ---
+  // --- 3. SEMANTIC SEARCH HANDLER ---
   const handleSearch = async () => {
     setIsSearching(true);
     try {
       const res = await searchCandidates(jobDescription, limit);
       setResults(res.data);
     } catch (err) {
-      alert("Search failed. Ensure your Backend and Redis are running.");
+      alert("Search failed. Ensure your Backend is running and Public.");
     } finally {
       setIsSearching(false);
     }
-  }
+  };
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans selection:bg-upay-yellow">
+    <div className="min-h-screen bg-white text-upay-black font-sans selection:bg-upay-yellow">
       
       {/* UPAY HEADER */}
       <header className="bg-upay-blue p-5 border-b-8 border-upay-yellow shadow-xl sticky top-0 z-50">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-4">
-            <div className="bg-white p-2 rounded-xl text-upay-blue font-black text-2xl italic tracking-tighter">upay</div>
-            <h1 className="text-white text-xl font-black uppercase tracking-widest hidden sm:block">AI TALENT SCREENER</h1>
+            <div className="bg-white p-2 rounded-xl flex items-center justify-center overflow-hidden">
+               {/* Fixed Logo Image */}
+               <img src="/logo.png" alt="upay" className="h-10 object-contain" />
+            </div>
+            <h2 className="text-white text-2xl font-black tracking-tighter uppercase italic">AI Talent Screener</h2>
           </div>
-          <div className="flex gap-2">
-            <span className="bg-white/10 text-white px-3 py-1 rounded-lg text-[10px] font-bold border border-white/20">Llama 3.3 70B</span>
-            <span className="bg-upay-yellow text-upay-blue px-3 py-1 rounded-lg text-[10px] font-black uppercase animate-pulse">Live</span>
+          <div className="hidden md:flex items-center gap-2">
+            <span className="bg-blue-900/40 text-white px-3 py-1 rounded-lg text-[10px] font-bold border border-white/10 uppercase">v1.0 Hybrid Engine</span>
+            <span className="bg-upay-yellow text-upay-blue px-4 py-1 rounded-lg text-[10px] font-black uppercase shadow-sm">Online</span>
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto p-8 grid grid-cols-1 lg:grid-cols-4 gap-10">
         
-        {/* LEFT PANEL: UPLOADS & QUEUE */}
+        {/* LEFT PANEL: UPLOAD & QUEUE */}
         <div className="lg:col-span-1 space-y-6">
-          <div className="bg-slate-50 p-6 rounded-[32px] border border-slate-200 sticky top-28">
-            <h2 className="text-sm font-black mb-4 uppercase tracking-widest flex items-center gap-2">
-              <Upload size={18} className="text-upay-blue" /> Resume Intake
-            </h2>
+          <div className="bg-slate-50 p-6 rounded-[40px] border-2 border-slate-100 sticky top-32 shadow-sm">
+            <h3 className="text-sm font-black mb-5 flex items-center gap-2 uppercase tracking-widest text-upay-blue">
+              <Upload size={18} /> Resume Intake
+            </h3>
             
-            <label className="flex flex-col items-center justify-center w-full h-44 border-4 border-dashed border-upay-blue rounded-[32px] cursor-pointer bg-white hover:bg-upay-yellow/10 transition-all group shadow-sm">
-              <FileText size={48} className="text-upay-blue group-hover:scale-110 transition-all" />
-              <p className="mt-2 font-black text-upay-blue text-[10px]">DROP PDF FILES</p>
+            <label className="flex flex-col items-center justify-center w-full h-48 border-4 border-dashed border-upay-blue rounded-[35px] cursor-pointer bg-white hover:bg-upay-yellow/10 transition-all group active:scale-95 shadow-inner">
+              <FileText size={56} className="text-upay-blue group-hover:scale-110 transition-all" />
+              <p className="mt-3 font-black text-upay-blue text-[10px] uppercase tracking-tighter">Drag & Drop CVs</p>
               <input type="file" className="hidden" multiple onChange={handleUpload} accept=".pdf" />
             </label>
 
-            {/* LIVE QUEUE STATUS */}
-            <div className="mt-8 space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+            {/* LIVE TASK LIST */}
+            <div className="mt-8 space-y-3 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar">
               {uploads.map((u, i) => (
-                <div key={i} className="flex justify-between items-center p-4 bg-white rounded-2xl border shadow-sm">
-                  <span className="text-[10px] font-black truncate w-24 uppercase">{u.fileName}</span>
+                <div key={i} className="flex justify-between items-center p-4 bg-white rounded-2xl border border-slate-100 shadow-sm animate-in fade-in slide-in-from-left-2">
+                  <span className="text-[10px] font-black truncate w-28 uppercase text-slate-500">{u.fileName}</span>
                   {u.status === 'SUCCESS' ? 
-                    <span className="text-green-600 font-black text-[10px] bg-green-50 px-2 py-1 rounded-lg flex items-center gap-1"><CheckCircle size={10}/> READY</span> : 
-                    <span className="text-upay-blue animate-pulse font-black text-[10px] flex items-center gap-1"><Loader2 size={10} className="animate-spin"/> ANALYZING</span>
+                    <span className="text-green-600 bg-green-50 px-2 py-1 rounded-md text-[9px] font-black flex items-center gap-1 shadow-sm">
+                      <CheckCircle size={10}/> READY
+                    </span> : 
+                    <span className="text-upay-blue animate-pulse text-[9px] font-black flex items-center gap-1 uppercase">
+                      <Loader2 size={10} className="animate-spin" /> Analyzing
+                    </span>
                   }
                 </div>
               ))}
-              {uploads.length === 0 && <p className="text-center text-slate-300 text-[10px] font-black uppercase py-4 italic">No active uploads</p>}
+              {uploads.length === 0 && (
+                <div className="text-center py-10">
+                   <p className="text-slate-300 text-[10px] font-black uppercase italic tracking-widest leading-relaxed">Waiting for<br/>Resumes...</p>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -115,98 +130,107 @@ function App() {
         <div className="lg:col-span-3 space-y-8">
           
           {/* SEARCH BOX */}
-          <div className="bg-upay-yellow p-8 rounded-[40px] shadow-2xl">
-            <h2 className="text-2xl font-black mb-4 uppercase text-upay-blue flex items-center gap-3">
-              <Search size={32} /> Search by Requirements
-            </h2>
+          <div className="bg-upay-yellow p-10 rounded-[50px] shadow-2xl relative">
+            <h3 className="text-2xl font-black mb-5 flex items-center gap-3 uppercase tracking-tighter text-upay-blue">
+              <Search size={32} /> Match Job Description
+            </h3>
             <textarea 
-              className="w-full p-6 rounded-3xl border-none bg-white shadow-inner focus:ring-4 focus:ring-upay-blue/20 outline-none min-h-[150px] font-bold text-lg text-black placeholder-slate-300"
-              placeholder="Paste Job Description here (e.g. Backend Engineer with Django expertise...)"
+              className="w-full p-8 rounded-[35px] border-none bg-white shadow-inner focus:ring-8 focus:ring-upay-blue/10 outline-none min-h-[180px] font-bold text-lg text-black placeholder-slate-300"
+              placeholder="Ex: Need a Python Backend expert with experience in building high-scale FinTech APIs..."
               value={jobDescription}
               onChange={(e) => setJobDescription(e.target.value)}
             />
             
-            <div className="flex flex-col md:flex-row justify-between items-center mt-6 gap-6">
-              <div className="flex flex-col gap-1 w-full md:w-auto">
-                <div className="flex items-center gap-4 bg-white/40 p-4 rounded-2xl border border-upay-blue/5">
-                  <span className="font-black text-upay-blue uppercase text-xs">Evaluate Top:</span>
-                  <input 
-                    type="range" min="1" max="15" 
-                    value={limit} 
-                    onChange={(e) => setLimit(e.target.value)} 
-                    className="accent-upay-blue w-32 md:w-48" 
-                  />
-                  <span className="bg-upay-blue text-white px-4 py-1 rounded-xl font-black text-xl shadow-md">{limit}</span>
-                </div>
-                {isSearching && (
-                   <p className="text-[10px] font-bold text-upay-blue flex items-center gap-1 ml-2 animate-bounce">
-                     <Clock size={12}/> AI is matching in 10s intervals...
-                   </p>
-                )}
+            <div className="flex flex-col md:flex-row justify-between items-center mt-8 gap-6">
+              <div className="flex items-center gap-5 bg-white/50 p-4 rounded-3xl border border-upay-blue/5">
+                <span className="font-black text-upay-blue uppercase text-[10px] tracking-[0.2em] ml-2">Top Count:</span>
+                <input 
+                  type="range" min="1" max="15" 
+                  value={limit} 
+                  onChange={(e) => setLimit(e.target.value)} 
+                  className="accent-upay-blue w-32 md:w-48 h-2 cursor-pointer" 
+                />
+                <span className="bg-upay-blue text-white px-5 py-2 rounded-2xl font-black text-xl shadow-lg">{limit}</span>
               </div>
 
               <button 
                 onClick={handleSearch}
                 disabled={isSearching || !jobDescription}
-                className="w-full md:w-auto bg-upay-blue text-white px-12 py-5 rounded-[24px] font-black text-lg shadow-2xl hover:bg-black active:scale-95 transition-all flex items-center justify-center gap-3 uppercase tracking-tighter disabled:opacity-50"
+                className="w-full md:w-auto bg-upay-blue text-white px-16 py-6 rounded-[30px] font-black text-xl shadow-2xl hover:bg-black hover:-translate-y-1 active:scale-95 transition-all flex items-center justify-center gap-4 uppercase tracking-tight disabled:opacity-50"
               >
-                {isSearching ? <Loader2 className="animate-spin" /> : <BrainCircuit />}
-                {isSearching ? 'Thinking...' : 'Start Matching'}
+                {isSearching ? <Loader2 className="animate-spin" /> : <BrainCircuit size={24} />}
+                {isSearching ? 'Processing...' : 'Run AI Match'}
               </button>
             </div>
           </div>
 
-          {/* RESULTS LIST */}
-          <div className="space-y-6">
+          {/* CANDIDATE RESULTS LIST */}
+          <div className="space-y-8 pb-24">
             {results.map((res, index) => (
-              <div key={index} className="bg-white rounded-[40px] border-l-[16px] border-upay-blue p-8 shadow-sm border-y border-r border-slate-100 hover:shadow-xl transition-all">
-                <div className="flex justify-between items-start">
-                  <div className="flex items-center gap-6">
-                    <div className="bg-upay-yellow text-upay-blue w-16 h-16 rounded-3xl flex items-center justify-center font-black text-3xl shadow-sm italic">
+              <div key={index} className="bg-white rounded-[50px] border-l-[18px] border-upay-blue p-10 shadow-sm border-y border-r border-slate-100 hover:shadow-2xl transition-all group animate-in fade-in slide-in-from-bottom-4">
+                
+                {/* CARD HEADER: NAME, SCORE, VIEW CV */}
+                <div className="flex justify-between items-start mb-10">
+                  <div className="flex items-center gap-8">
+                    <div className="bg-upay-yellow text-upay-blue w-20 h-20 rounded-[28px] flex items-center justify-center font-black text-4xl shadow-md italic group-hover:rotate-3 transition-transform">
                       {res.rank}
                     </div>
                     <div>
-                      <h3 className="text-3xl font-black uppercase tracking-tight">{res.candidate_name}</h3>
-                      <p className="text-slate-400 font-bold text-xs uppercase tracking-[0.3em]">Semantic Compatibility</p>
+                      <h3 className="text-4xl font-black uppercase tracking-tighter leading-none mb-3 text-upay-black">{res.candidate_name}</h3>
+                      
+                      {/* VIEW CV BUTTON (FIXED URL LOGIC) */}
+                      <a 
+                        href={getFileUrl(res.file_url)} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 text-[10px] font-black bg-upay-blue text-white px-6 py-2.5 rounded-2xl hover:bg-black transition-all uppercase tracking-widest shadow-xl"
+                      >
+                        <ExternalLink size={12} /> View Original CV
+                      </a>
                     </div>
                   </div>
-                  <div className="text-6xl font-black text-upay-blue">{Math.round(res.semantic_score)}%</div>
+                  <div className="text-right">
+                    <div className="text-7xl font-black text-upay-blue leading-none">{Math.round(res.semantic_score)}%</div>
+                    <p className="text-slate-300 font-black text-[12px] uppercase tracking-[0.4em] mt-2 mr-1">Match Index</p>
+                  </div>
                 </div>
 
+                {/* AI REASONING DETAILS */}
                 {res.ai_reasoning && (
-                  <div className="mt-8 pt-8 border-t-2 border-slate-50 space-y-6">
-                    {/* AI SUMMARY */}
-                    <div className="bg-blue-50 p-6 rounded-[32px] border border-blue-100 shadow-inner">
-                      <h4 className="text-upay-blue font-black text-[10px] uppercase mb-3 tracking-widest italic underline">AI Recruiter Summary</h4>
-                      <p className="text-md font-bold leading-relaxed italic text-slate-700">"{res.ai_reasoning.fit_summary}"</p>
+                  <div className="mt-10 pt-10 border-t-4 border-slate-50 space-y-8">
+                    
+                    {/* SUMMARY BOX */}
+                    <div className="bg-blue-50 p-8 rounded-[40px] border border-blue-100 shadow-inner">
+                      <h4 className="text-upay-blue font-black text-[11px] uppercase mb-4 tracking-[0.3em] italic underline decoration-upay-yellow decoration-4">AI Recruiter Insights</h4>
+                      <p className="text-lg font-bold leading-relaxed italic text-slate-700">"{res.ai_reasoning.fit_summary}"</p>
                     </div>
 
                     {/* MATCHES VS GAPS */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="bg-green-50 p-6 rounded-3xl border border-green-100">
-                        <h4 className="text-green-600 font-black text-[10px] uppercase mb-4 tracking-widest">Matched Strengths</h4>
-                        <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      <div className="bg-green-50 p-8 rounded-[35px] border border-green-100">
+                        <h4 className="text-green-600 font-black text-[11px] uppercase mb-5 tracking-widest">Candidate Strengths</h4>
+                        <div className="flex flex-wrap gap-3">
                           {res.ai_reasoning.top_skills_matched?.map((s, i) => (
-                            <span key={i} className="bg-white text-green-700 px-3 py-1.5 rounded-xl text-[10px] font-black border border-green-100 shadow-sm">✓ {s}</span>
+                            <span key={i} className="bg-white text-green-700 px-4 py-2 rounded-2xl text-[11px] font-black border border-green-100 shadow-sm transition-transform hover:scale-105 cursor-default">✓ {s}</span>
                           ))}
                         </div>
                       </div>
-                      <div className="bg-red-50 p-6 rounded-3xl border border-red-100">
-                        <h4 className="text-red-500 font-black text-[10px] uppercase mb-4 tracking-widest">Identified Gaps</h4>
-                        <div className="flex flex-wrap gap-2">
+                      <div className="bg-red-50 p-8 rounded-[35px] border border-red-100">
+                        <h4 className="text-red-500 font-black text-[11px] uppercase mb-5 tracking-widest">Identified Gaps</h4>
+                        <div className="flex flex-wrap gap-3">
                           {res.ai_reasoning.missing_requirements?.map((s, i) => (
-                            <span key={i} className="bg-white text-red-600 px-3 py-1.5 rounded-xl text-[10px] font-black border border-red-100 shadow-sm">✕ {s}</span>
+                            <span key={i} className="bg-white text-red-600 px-4 py-2 rounded-2xl text-[11px] font-black border border-red-100 shadow-sm transition-transform hover:scale-105 cursor-default">✕ {s}</span>
                           ))}
                         </div>
                       </div>
                     </div>
 
-                    {/* VERDICT BADGE */}
-                    <div className="flex justify-between items-center pt-4">
-                       <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">Hiring Recommendation</span>
-                       <span className={`px-10 py-3 rounded-2xl font-black text-sm uppercase shadow-lg ${
+                    {/* FINAL OUTCOME */}
+                    <div className="flex justify-between items-center pt-8 px-6">
+                       <span className="text-[11px] font-black text-slate-300 uppercase tracking-[0.5em]">Hiring Recommendation</span>
+                       <span className={`px-12 py-4 rounded-3xl font-black text-sm uppercase shadow-2xl border-b-8 border-black/10 transition-transform hover:-rotate-1 ${
                           res.ai_reasoning.hiring_verdict === 'Highly Recommended' ? 'bg-green-600 text-white' :
-                          res.ai_reasoning.hiring_verdict === 'Potential Match' ? 'bg-upay-yellow text-upay-blue' : 'bg-red-600 text-white'
+                          res.ai_reasoning.hiring_verdict === 'Potential Match' ? 'bg-upay-yellow text-upay-blue border-upay-blue/20' : 'bg-red-600 text-white'
                        }`}>
                          {res.ai_reasoning.hiring_verdict}
                        </span>
@@ -216,11 +240,11 @@ function App() {
               </div>
             ))}
             
-            {/* EMPTY STATE */}
+            {/* EMPTY STATE VIEW */}
             {results.length === 0 && !isSearching && (
-               <div className="text-center py-20 border-4 border-dashed border-slate-100 rounded-[50px]">
-                  <Users size={64} className="mx-auto text-slate-100 mb-4" />
-                  <p className="text-slate-300 font-black uppercase tracking-widest">No Search Results Found</p>
+               <div className="text-center py-32 border-8 border-dotted border-slate-50 rounded-[70px] bg-slate-50/20">
+                  <Users size={80} className="mx-auto text-slate-100 mb-6" />
+                  <p className="text-slate-300 font-black uppercase tracking-[0.5em] text-sm italic">Analyze your talent pool</p>
                </div>
             )}
           </div>

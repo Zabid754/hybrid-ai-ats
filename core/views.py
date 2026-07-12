@@ -47,7 +47,8 @@ class CandidateMatchView(APIView):
                     "rank": current_rank,
                     "candidate_name": match.candidate_name,
                     "semantic_score": round((1 - match.distance) * 100, 2),
-                    "ai_reasoning": ai_analysis
+                    "ai_reasoning": ai_analysis,
+                    "file_url": match.file.url
                 })
                 
                 current_rank += 1
