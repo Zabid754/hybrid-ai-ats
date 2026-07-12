@@ -39,7 +39,8 @@ CODESPACE_NAME = os.getenv("CODESPACE_NAME")
 if CODESPACE_NAME:
     CSRF_TRUSTED_ORIGINS.append(f"https://{CODESPACE_NAME}-8000.app.github.dev")
     CSRF_TRUSTED_ORIGINS.append(f"https://{CODESPACE_NAME}-8000.github.dev")
-
+    ALLOWED_HOSTS.append(f"{CODESPACE_NAME}-8000.app.github.dev")
+    ALLOWED_HOSTS.append(f"{CODESPACE_NAME}-8000.github.dev")
 # Application definition
 
 INSTALLED_APPS = [
@@ -133,6 +134,11 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 
 CORS_ALLOW_ALL_ORIGINS = True
+
+CORS_ALLOW_CREDENTIALS = True
+
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10485760 # 10MB
+
 
 # Celery Settings - Using Redis from .env
 CELERY_BROKER_URL = env('CELERY_BROKER_URL')

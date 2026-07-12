@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  /* Upay Official Brand Palette */
+  --color-upay-blue: #005bac;
+  --color-upay-yellow: #ffcf00;
+  --color-upay-black: #1a1a1a;
+}
+
+body {
+  background-color: #ffffff;
+  color: var(--color-upay-black);
+  font-family: 'Inter', system-ui, sans-serif;
+}
