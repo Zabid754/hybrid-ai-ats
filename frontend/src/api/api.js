@@ -45,9 +45,21 @@ export const searchCandidates = (jobDescription, limit) => {
   });
 };
 
+// 4. Get File URL helper
 export const getFileUrl = (relativeUrl) => {
   const baseUrl = getBaseURL();
   return `${baseUrl}${relativeUrl}`;
 };
+
+// --- FUNCTIONS FOR HISTORY & DELETE ---
+
+// 5. Fetch all Resumes from the Database
+export const getAllResumes = () => API.get('/api/resumes/');
+
+// 6. Delete a specific Resume
+export const deleteResume = (id) => API.delete(`/api/resumes/${id}/`);
+
+// 7. Bulk Delete multiple Resumes (For Selected Delete)
+export const bulkDeleteResumes = (ids) => API.post('/api/resumes/bulk-delete/', { ids });
 
 export default API;

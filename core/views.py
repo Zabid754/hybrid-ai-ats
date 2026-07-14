@@ -96,3 +96,60 @@ class TaskStatusView(APIView):
             "status": task_result.status, # PENDING, SUCCESS, etc.
             "result": task_result.result if task_result.ready() else None
         })
+    
+
+class AllResumesView(APIView):
+    def get(self, request):
+        resumes = Resume.objects.all().order_by('-uploaded_at')
+        data = []
+        for r in resumes:
+            data.append({
+                "id": r.id,
+                "name": r.candidate_name or "New Candidate",
+                "email": r.candidate_email or "N/A",
+                "date": r.uploaded_at.strftime("%b %d, %Y"),
+                "file_url": r.file.url
+            })
+        return Response(data)
+
+class DeleteResumeView(APIView):
+    def delete(self, request, pk):
+        try:
+            resume = Resume.objects.get(pk=pk)
+            # 1. Delete physical file from 'media/resumes/'
+            if resume.file:
+                resume.file.delete()
+            # 2. Delete database record
+            resume.delete()
+            return Response({"message": "Deleted successfully"}, status=200)
+        except Resume.DoesNotExist:
+            return Response({"error": "Resume not found"}, status=404)
+        
+
+class BulkDeleteResumesView(APIView):
+    def post(self, request):
+        ids = request.data.get('ids', [])
+        
+        if not ids:
+            return Response({"error": "No IDs provided"}, status=400)
+
+        # 1. Fetch the resumes from the database
+        resumes_to_delete = Resume.objects.filter(id__in=ids)
+        
+        if not resumes_to_delete.exists():
+            return Response({"error": "Resumes not found"}, status=404)
+
+        # 2. IMPORTANT: Delete the physical PDF files from the 'media' folder
+        # Django's .delete() on a QuerySet does NOT delete files automatically.
+        # We must loop through and delete them manually.
+        for resume in resumes_to_delete:
+            if resume.file:
+                resume.file.delete()
+
+        # 3. Delete the records from the Database (Postgres)
+        count = resumes_to_delete.count()
+        resumes_to_delete.delete()
+
+        return Response({
+            "message": f"Successfully deleted {count} records and their associated files."
+        }, status=200)
